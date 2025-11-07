@@ -10,6 +10,8 @@ class ColorDetection {
             green: { r: 0, g: 255, b: 0, name: 'green' }
         };
 
+        this.allowedColors = ['white', 'yellow', 'red', 'orange', 'blue', 'green'];
+
         // Color mapping for cube faces
         this.colorMap = {
             white: 'W',
@@ -209,36 +211,52 @@ class ColorDetection {
             black: 0
         };
 
-        // Count colors
         for (const face of Object.values(cubeState)) {
             for (const color of face) {
-                if (colorCounts[color] !== undefined) {
-                    colorCounts[color]++;
+                if (!(color in colorCounts)) {
+                    throw new Error(`Unrecognized sticker color detected: ${color}. Please recapture with better lighting.`);
                 }
+                colorCounts[color]++;
             }
         }
 
-        // Check for too many black (shadow/error) pixels
-        if (colorCounts.black > 9) {
-            throw new Error('Too many undetected colors. Please ensure good lighting and retake photos.');
+        if (colorCounts.black > 0) {
+            throw new Error('Some stickers could not be identified. Please increase lighting and recapture.');
         }
 
-        // Check that we have approximately 9 of each color (allow some tolerance)
-        const expectedCount = 9;
-        const tolerance = 2;
-        
         for (const [color, count] of Object.entries(colorCounts)) {
-            if (color !== 'black' && Math.abs(count - expectedCount) > tolerance) {
-                console.warn(`Warning: ${color} has ${count} stickers (expected ~9)`);
+            if (color === 'black') continue;
+            if (count !== 9) {
+                throw new Error(`Detected ${count} ${color} stickers. Each color must appear exactly 9 times.`);
+            }
+        }
+
+        const centers = this.getFaceCenters(cubeState);
+        const centerColors = Object.values(centers);
+        const uniqueCenters = new Set(centerColors);
+        if (uniqueCenters.size !== 6) {
+            throw new Error('Each face center must be a unique color. Please retake the photos with better alignment.');
+        }
+
+        for (const [face, color] of Object.entries(centers)) {
+            if (!this.allowedColors.includes(color)) {
+                throw new Error(`Center color ${color} on face ${face} is invalid.`);
             }
         }
     }
 
-    // Convert cube state to string representation for solver
-    cubeStateToString(cubeState) {
-        // Standard cube notation: U R F D L B
-        // We map: top=U, right=R, front=F, bottom=D, left=L, back=B
-        
+    getFaceCenters(cubeState) {
+        return {
+            top: cubeState.top[4],
+            right: cubeState.right[4],
+            front: cubeState.front[4],
+            bottom: cubeState.bottom[4],
+            left: cubeState.left[4],
+            back: cubeState.back[4]
+        };
+    }
+
+    cubeStateToColorString(cubeState) {
         const faceOrder = ['top', 'right', 'front', 'bottom', 'left', 'back'];
         let result = '';
 
@@ -247,15 +265,57 @@ class ColorDetection {
             for (let i = 0; i < 9; i++) {
                 const color = face[i];
                 if (color === 'black') {
-                    // Default to white if black detected
-                    result += 'W';
-                } else {
-                    result += this.colorMap[color] || 'W';
+                    throw new Error('Detected ambiguous sticker color. Please retake the photo with better lighting.');
                 }
+                const mapped = this.colorMap[color];
+                if (!mapped) {
+                    throw new Error(`Unable to map color ${color} to visualization palette.`);
+                }
+                result += mapped;
             }
         }
 
         return result;
+    }
+
+    cubeStateToSolverString(cubeState) {
+        const centers = this.getFaceCenters(cubeState);
+        const faceLetterMap = {
+            top: 'U',
+            right: 'R',
+            front: 'F',
+            bottom: 'D',
+            left: 'L',
+            back: 'B'
+        };
+
+        const colorToFace = {};
+        for (const [faceName, color] of Object.entries(centers)) {
+            if (color === 'black') {
+                throw new Error('A face center could not be identified. Please recapture that face.');
+            }
+            if (colorToFace[color]) {
+                throw new Error('Duplicate center colors detected. Ensure the cube is aligned and captured correctly.');
+            }
+            colorToFace[color] = faceLetterMap[faceName];
+        }
+
+        const faceOrder = ['top', 'right', 'front', 'bottom', 'left', 'back'];
+        let solverString = '';
+
+        for (const faceName of faceOrder) {
+            const face = cubeState[faceName];
+            for (let i = 0; i < 9; i++) {
+                const color = face[i];
+                const faceLetter = colorToFace[color];
+                if (!faceLetter) {
+                    throw new Error(`Sticker color ${color} does not match any face center. Please retake the photos or adjust lighting.`);
+                }
+                solverString += faceLetter;
+            }
+        }
+
+        return solverString;
     }
 }
 

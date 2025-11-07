@@ -1,45 +1,84 @@
 class CubeSolver {
     constructor() {
-        // Move definitions
+        this.initialized = false;
+        this.initializing = null;
+
+        // Move definitions used for visualization/animation
         this.moves = {
             'R': this.moveR.bind(this),
             "R'": this.moveRPrime.bind(this),
+            'R2': (cube) => { this.moveR(cube); this.moveR(cube); },
             'L': this.moveL.bind(this),
             "L'": this.moveLPrime.bind(this),
+            'L2': (cube) => { this.moveL(cube); this.moveL(cube); },
             'U': this.moveU.bind(this),
             "U'": this.moveUPrime.bind(this),
+            'U2': (cube) => { this.moveU(cube); this.moveU(cube); },
             'D': this.moveD.bind(this),
             "D'": this.moveDPrime.bind(this),
+            'D2': (cube) => { this.moveD(cube); this.moveD(cube); },
             'F': this.moveF.bind(this),
             "F'": this.moveFPrime.bind(this),
+            'F2': (cube) => { this.moveF(cube); this.moveF(cube); },
             'B': this.moveB.bind(this),
-            "B'": this.moveBPrime.bind(this)
+            "B'": this.moveBPrime.bind(this),
+            'B2': (cube) => { this.moveB(cube); this.moveB(cube); }
         };
     }
 
-    // Solve cube using simplified algorithm
-    solve(cubeStateString) {
-        try {
-            // Convert string to cube state array
-            const cube = this.stringToCube(cubeStateString);
-            
-            // Check if already solved
-            if (this.isSolved(cube)) {
-                return [];
-            }
-
-            // Use iterative deepening search with limited depth
-            const solution = this.solveWithBFS(cube, 20);
-            
-            if (!solution) {
-                throw new Error('Could not find solution within depth limit');
-            }
-
-            return solution;
-        } catch (error) {
-            console.error('Solving error:', error);
-            throw error;
+    async ensureInitialized() {
+        if (this.initialized) {
+            return;
         }
+
+        if (!this.initializing) {
+            if (typeof window === 'undefined' || !window.cubejs) {
+                throw new Error('Cube solver library failed to load. Check your internet connection and reload the page.');
+            }
+
+            const initializer = window.cubejs.initializeSolver ? window.cubejs.initializeSolver() : null;
+            this.initializing = Promise.resolve(initializer)
+                .catch(error => {
+                    console.error('Failed to initialize cube solver:', error);
+                    throw new Error('Failed to initialize cube solver engine. Please reload the page.');
+                })
+                .then(() => {
+                    this.initialized = true;
+                });
+        }
+
+        await this.initializing;
+    }
+
+    async validateState(stateString) {
+        await this.ensureInitialized();
+
+        const cube = window.cubejs();
+        try {
+            cube.fromString(stateString);
+        } catch (error) {
+            console.error('Cube validation failed:', error);
+            throw new Error(`Detected cube configuration is invalid: ${error.message}`);
+        }
+    }
+
+    async solve(stateString) {
+        await this.ensureInitialized();
+
+        const cube = window.cubejs();
+        try {
+            cube.fromString(stateString);
+        } catch (error) {
+            console.error('Cube parsing failed:', error);
+            throw new Error(`Detected cube configuration is invalid: ${error.message}`);
+        }
+
+        const solution = cube.solve();
+        if (!solution) {
+            throw new Error('Unable to compute a solution for the detected cube. Please try recapturing.');
+        }
+
+        return solution.trim().split(/\s+/).filter(Boolean);
     }
 
     // Convert string representation to cube array
@@ -49,65 +88,6 @@ class CubeSolver {
             cube[i] = stateString[i];
         }
         return cube;
-    }
-
-    // Check if cube is solved
-    isSolved(cube) {
-        // Check each face has uniform color
-        const faces = [
-            [0, 1, 2, 3, 4, 5, 6, 7, 8],      // Top
-            [9, 10, 11, 12, 13, 14, 15, 16, 17], // Right
-            [18, 19, 20, 21, 22, 23, 24, 25, 26], // Front
-            [27, 28, 29, 30, 31, 32, 33, 34, 35], // Bottom
-            [36, 37, 38, 39, 40, 41, 42, 43, 44], // Left
-            [45, 46, 47, 48, 49, 50, 51, 52, 53]  // Back
-        ];
-
-        for (const face of faces) {
-            const centerColor = cube[face[4]]; // Center piece
-            for (const index of face) {
-                if (cube[index] !== centerColor) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    // BFS-based solver with depth limit
-    solveWithBFS(initialCube, maxDepth) {
-        const queue = [{ cube: [...initialCube], moves: [] }];
-        const visited = new Set();
-        
-        visited.add(this.cubeToString(initialCube));
-
-        while (queue.length > 0) {
-            const { cube, moves } = queue.shift();
-
-            if (moves.length >= maxDepth) {
-                continue;
-            }
-
-            // Try all possible moves
-            for (const [moveName, moveFunc] of Object.entries(this.moves)) {
-                const newCube = [...cube];
-                moveFunc(newCube);
-                const cubeString = this.cubeToString(newCube);
-
-                if (!visited.has(cubeString)) {
-                    visited.add(cubeString);
-                    const newMoves = [...moves, moveName];
-
-                    if (this.isSolved(newCube)) {
-                        return newMoves;
-                    }
-
-                    queue.push({ cube: newCube, moves: newMoves });
-                }
-            }
-        }
-
-        return null;
     }
 
     cubeToString(cube) {

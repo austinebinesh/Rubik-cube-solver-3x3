@@ -6,6 +6,7 @@
     <title>Rubik's Cube Solver</title>
     <link rel="stylesheet" href="css/styles.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cubejs@1.4.4/lib/cube.min.js"></script>
 </head>
 <body>
     <div class="container">
@@ -25,10 +26,30 @@
                         <div class="grid-line horizontal" style="top: 66.66%"></div>
                         <div class="grid-line vertical" style="left: 33.33%"></div>
                         <div class="grid-line vertical" style="left: 66.66%"></div>
+                        <div class="corner tl"></div>
+                        <div class="corner tr"></div>
+                        <div class="corner bl"></div>
+                        <div class="corner br"></div>
+                        <div class="capture-status-bubble" id="overlay-status">
+                            <span id="overlay-status-text">Align the cube with the grid</span>
+                        </div>
                     </div>
                 </div>
                 
                 <div class="capture-controls-panel">
+                    <div class="capture-progress" id="capture-progress" aria-label="Capture progress"></div>
+
+                    <div class="capture-guidance">
+                        <div class="capture-instructions">
+                            <p class="capture-step-label" id="capture-step-label">Step 1 · Front Face</p>
+                            <p class="capture-hint" id="capture-hint">Align the cube so the front face fills the grid.</p>
+                        </div>
+                        <div class="quality-status idle" id="quality-status" aria-live="polite">
+                            <span class="quality-dot"></span>
+                            <span class="quality-text" id="quality-status-text">Waiting for capture...</span>
+                        </div>
+                    </div>
+
                     <div class="face-indicator">
                         <h2>Face <span id="current-face">1</span> of 6</h2>
                         <p id="face-name">Front Face</p>
@@ -67,6 +88,10 @@
         <section id="solution-section" class="section">
             <div class="solution-container">
                 <h2>Solution Found!</h2>
+                <div class="color-summary" id="color-summary" hidden>
+                    <h3>Color Balance</h3>
+                    <div class="color-summary-grid" id="color-summary-grid"></div>
+                </div>
                 <div id="cube-container"></div>
                 <div class="solution-info">
                     <div class="move-counter">

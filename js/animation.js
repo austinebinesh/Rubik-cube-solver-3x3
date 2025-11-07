@@ -12,12 +12,13 @@ class SolutionAnimation {
     }
 
     setSolution(solution, initialCubeState) {
-        this.solution = solution;
+        this.solution = Array.isArray(solution) ? solution : (solution || []).split(/\s+/).filter(Boolean);
         this.currentStep = 0;
         this.originalCubeState = initialCubeState;
         this.currentCubeState = [...initialCubeState];
         this.isPlaying = false;
         this.isPaused = false;
+        this.cube3D.updateCube(this.currentCubeState.join(''));
     }
 
     async play() {
